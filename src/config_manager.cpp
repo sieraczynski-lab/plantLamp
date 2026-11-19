@@ -110,6 +110,7 @@ namespace ConfigManager
         state.energyDailyWh = prefs.getFloat("e_daily", state.energyDailyWh);
         state.energyTotalWh = prefs.getFloat("e_total", state.energyTotalWh);
         state.idlePowerW = prefs.getFloat("idle_w", state.idlePowerW);
+        state.lampSensorAddrHex = prefs.getString("ds_lamp", state.lampSensorAddrHex);
 
         char key[16];
         for (int i = 0; i < CHANNEL_COUNT; i++)
@@ -211,6 +212,7 @@ namespace ConfigManager
         prefs.putFloat("e_daily", state.energyDailyWh);
         prefs.putFloat("e_total", state.energyTotalWh);
         prefs.putFloat("idle_w", state.idlePowerW);
+        prefs.putString("ds_lamp", state.lampSensorAddrHex);
 
         char key[16];
         for (int i = 0; i < CHANNEL_COUNT; i++)

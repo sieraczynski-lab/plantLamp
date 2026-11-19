@@ -76,6 +76,11 @@ namespace
         if (!canConnect())
             return false;
 
+        // Bez jawnego timeoutu WiFiClient::connect() czeka na domyslny timeout TCP
+        // (kilka-kilkanascie sekund), podczas ktorego caly loop() stoi w miejscu -
+        // zly/nieosiagalny host MQTT potrafil w ten sposob zawiesic cale urzadzenie
+        // (WiFi/HTTP/pingi) co 8s przy kazdej ponownej probie polaczenia.
+        g_mqttWifiClient.setTimeout(2000);
         g_mqttClient.setServer(g_mqtt.host.c_str(), (uint16_t)g_mqtt.port);
         g_mqttClient.setCallback(mqttCallback);
         g_mqttClient.setBufferSize(1024);

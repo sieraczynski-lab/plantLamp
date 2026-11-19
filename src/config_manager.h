@@ -103,13 +103,14 @@ struct DeviceState
     float energyTotalWh = 0.0f;
     float energyPendingWh = 0.0f;
 
-    // Szacunki przed zbudowaniem sprzetu (5x 10s2p, LED 3W, ~700mA @ pelnej mocy -
-    // patrz docs/lighting-spectrum-recommendations.md) - do skalibrowania po
-    // zmierzeniu realnego poboru na gotowym urzadzeniu.
-    float idlePowerW = 5.0f;
-    float p10[CHANNEL_COUNT] = {4, 4, 4, 4, 4};
-    float p50[CHANNEL_COUNT] = {21, 21, 21, 21, 21};
-    float p100[CHANNEL_COUNT] = {42, 42, 42, 42, 42};
+    // Zmierzone 2026-10-12 na gotowym urzadzeniu (zasilacz, wartosci LED pomniejszone
+    // o 7W standby - idlePowerW ponizej). Model w estimatePowerW() (main.cpp) jest
+    // liniowy 0-10-50-100%; posrednie pomiary (5/20/25/30/75%) daly odchylke <1W od
+    // tej interpolacji, wiec 3 punkty wystarczaja bez zadnej zmiany ksztaltu modelu.
+    float idlePowerW = 7.0f;
+    float p10[CHANNEL_COUNT] = {8.0f, 8.0f, 8.0f, 8.0f, 8.0f};
+    float p50[CHANNEL_COUNT] = {39.4f, 39.4f, 39.4f, 39.4f, 39.4f};
+    float p100[CHANNEL_COUNT] = {76.6f, 76.6f, 76.6f, 76.6f, 76.6f};
 
     EffectMoon moon;
     EffectRandom storm;
@@ -123,6 +124,11 @@ struct DeviceState
     int coverFanCycleRemaining = -1;
 
     float temperatureC = 0.0f;
+    float waterTemperatureC = 0.0f;
+    // Adres ROM (hex, 16 znakow) czujnika DS18B20 przypisanego do radiatora lampy -
+    // uczy sie go sam przy pierwszym boocie, gdy na magistrali OneWire jest dokladnie
+    // jeden czujnik (patrz main.cpp). Drugi wykryty czujnik = woda w akwarium.
+    String lampSensorAddrHex;
     uint16_t scheduleActiveMask = 0;
 
     ManualEvent lastManualEvent;

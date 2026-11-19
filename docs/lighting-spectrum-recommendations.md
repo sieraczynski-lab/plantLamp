@@ -18,17 +18,20 @@ długości (~160cm realnie do oświetlenia po odjęciu strefy komina 25x15), 60c
 
 | Typ | Ilość | Uwagi przy zakupie |
 |---|---|---|
-| Biały 10000K | 1 | CRI ≥ 80, najlepiej 90 |
-| Biały 6000K | 4 | dominanta - CRI ≥ 90 |
-| Biały 3000K | 1 | CRI ≥ 90 |
+| Full Spectrum 2 | 3 | CRI ≥ 90 |
+| Full Spectrum 4 | 3 | dominanta - CRI ≥ 90 |
 | Czerwony 660nm | 2 | deep red, pik fotosyntezy + wybarwienie czerwonych roślin |
-| Niebieski 450nm | 1 | royal blue, dopalacz - biele i tak mają sporo niebieskiego w widmie |
-| Full spectrum | 1 | sprawdź wykres spektralny przed zakupem, nie tylko nazwę |
+| Niebieski 450nm | 2 | royal blue, dopalacz - biele i tak mają sporo niebieskiego w widmie |
 
 Rozłożenie w stringu (rozproszone, nie grupowane, żeby uniknąć widocznych pasm koloru):
 
 ```
-6000K - 660nm - 6000K - 10000K - 6000K - 450nm - 3000K - 6000K - 660nm - FullSpectrum
+Układ (W2=Full Spectrum 2, W4=Full Spectrum 4, R=Deep Red 660nm, B=Royal Blue)
+
+Rząd 1:  W2   R    W4   B    W2
+Rząd 2:  W4   B    W2   R    W4
+Rząd 3:  W2   R    W4   B    W2
+Rząd 4:  W4   B    W2   R    W4
 ```
 
 Wszystkie 5 płytek mają identyczny skład - to nie jest podział na kanały spektralne (jak w
@@ -62,9 +65,27 @@ ostrożny start dla nowego, mocnego zestawu na świeżo uruchomionym zbiorniku C
 
 ## Kalibracja mocy
 
-`p10`/`p50`/`p100` w `config_manager.h` (4W / 21W / 42W na kanał) to szacunki sprzed budowy
-sprzętu, oparte o powyższe wyliczenie elektryczne - do skorygowania po zmierzeniu realnego
-poboru na gotowym urządzeniu (tak jak `idlePowerW`).
+Zmierzone 2026-10-12 na gotowym urządzeniu (zasilacz, wartości LED po odjęciu 7W standby):
+
+| Jasność | Pomiar (cała lampa, 5 kanałów) | Na kanał |
+|---|---|---|
+| spoczynek | 7W (= `idlePowerW`) | - |
+| 10% | 40W | 8,0W |
+| 50% | 197W | 39,4W |
+| 100% | 383W | 76,6W |
+
+Model (`estimatePowerW()` w `main.cpp`) jest liniowy między punktami 0-10-50-100%. Pośrednie
+pomiary (5/20/25/30/75%) wypadły w granicach <1W od tej interpolacji, więc 3 punkty
+kalibracyjne na kanał wystarczają - nie ma potrzeby gęstszej siatki punktów w modelu.
+
+**Uwaga:** rzeczywiste 76,6W/kanał przy 100% to prawie 2× więcej niż wcześniejsze wyliczenie
+elektryczne "na papierze" (~42W/kanał, 1,4A × 30V, patrz sekcja Elektryka wyżej) - realny Vf/
+prąd LED i straty na driverach okazały się wyraźnie wyższe niż założenie z etapu projektowania.
+Dobrze to mieć w pamięci przy doborze zasilacza do kolejnych podobnych projektów.
+
+Wartości `p10`/`p50`/`p100`/`idlePowerW` w `config_manager.h` (domyślne dla świeżego/
+zresetowanego urządzenia) i na żywym urządzeniu (przez `/api/debug/set_power_calibration?
+idle=&p10=&p50=&p100=`, bez potrzeby factory resetu) zaktualizowane zgodnie z powyższym.
 
 ## Kanały inwersji PWM
 

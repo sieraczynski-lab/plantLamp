@@ -966,6 +966,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     appState.update('fan.currentTemp', curTemp);
                 }
 
+                // Temperatura wody (drugi czujnik DS18B20, jeśli podłączony)
+                const waterTempEl = document.getElementById('st-water-temp');
+                if (waterTempEl && fanState && typeof fanState.water_temperature === 'number' && !Number.isNaN(fanState.water_temperature)) {
+                    waterTempEl.textContent = `${Number(fanState.water_temperature).toFixed(1)}°C`;
+                }
+
                 // Odczytaj stan ON/OFF
                 let isOn = false;
                 if (fanState && typeof fanState.is_on === 'boolean') {
@@ -1100,7 +1106,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 1; i < points.length; i++) d += ` L ${points[i].x} ${points[i].y}`;
         path.setAttribute('d', d);
         path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#00D4FF');
+        path.setAttribute('stroke', getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#3DDC84');
         path.setAttribute('stroke-width', '2');
         svg.appendChild(path);
 
@@ -1111,7 +1117,7 @@ document.addEventListener('DOMContentLoaded', () => {
         circle.setAttribute('cy', last.y);
         circle.setAttribute('r', '3');
         circle.setAttribute('fill', '#fff');
-        circle.setAttribute('stroke', getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#00D4FF');
+        circle.setAttribute('stroke', getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#3DDC84');
         circle.setAttribute('stroke-width', '2');
         svg.appendChild(circle);
 

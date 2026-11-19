@@ -379,6 +379,7 @@ namespace
     setTempFanOutput(on);
     JsonDocument doc;
     doc["temperature"] = g_state.temperatureC;
+    doc["water_temperature"] = g_state.waterTemperatureC;
     doc["is_on"] = g_state.fanCurrentLevel > 0;
     doc["state"] = g_state.fanCurrentLevel > 0 ? 1 : 0;
     sendJson(request, doc); });
@@ -389,6 +390,7 @@ namespace
     pushHttpEvent("GET /api/fan_state");
     JsonDocument doc;
     doc["temperature"] = g_state.temperatureC;
+    doc["water_temperature"] = g_state.waterTemperatureC;
     doc["is_on"] = g_state.fanCurrentLevel > 0;
     doc["state"] = g_state.fanCurrentLevel > 0 ? 1 : 0;
     sendJson(request, doc); });
@@ -398,6 +400,7 @@ namespace
     pushHttpEvent("GET /api/temperature");
     JsonDocument doc;
     doc["temperature"] = g_state.temperatureC;
+    doc["water_temperature"] = g_state.waterTemperatureC;
     sendJson(request, doc); });
 
         server.on("/api/cover_fan_config", HTTP_GET, [](AsyncWebServerRequest *request)
@@ -635,7 +638,12 @@ namespace
                 if (!doc["password"].isNull())
                 {
                     String p = (const char *)doc["password"];
-                    if (p != "********")
+                    // Pole hasla w formularzu zawsze laduje sie puste (ze wzgledow
+                    // bezpieczenstwa frontend nigdy nie pokazuje prawdziwego hasla) -
+                    // puste pole oznacza "bez zmian", nie "wyczysc haslo". Bez tego
+                    // zapisanie formularza z innego powodu (np. zmiana MQTT) kasowalo
+                    // prawdziwe haslo WiFi i urzadzenie przestawalo sie laczyc.
+                    if (!p.isEmpty() && p != "********")
                         g_wifi.password = p;
                 }
                 if (!doc["dhcp"].isNull())
@@ -658,7 +666,8 @@ namespace
                 if (!doc["mqtt_password"].isNull())
                 {
                     String p = (const char *)doc["mqtt_password"];
-                    if (p != "********")
+                    // Ta sama ochrona co przy hasle WiFi powyzej - puste pole = bez zmian.
+                    if (!p.isEmpty() && p != "********")
                         g_mqtt.password = p;
                 }
                 if (!doc["mqtt_topic"].isNull())
@@ -737,7 +746,8 @@ namespace
                 if (!doc["password"].isNull())
                 {
                     String p = (const char *)doc["password"];
-                    if (p != "********")
+                    // Jak w /api/wifi_config - puste pole = bez zmian, nie kasuj hasla.
+                    if (!p.isEmpty() && p != "********")
                         g_mqtt.password = p;
                 }
                 if (!doc["topic"].isNull())
@@ -891,6 +901,35 @@ namespace
     doc["ok"] = true;
     doc["channel"] = ch + 1;
     doc["level"] = (int)roundf(g_state.outputLevels[ch] * 4095.0f);
+    sendJson(request, doc); });
+
+        // Ustawia kalibracje modelu mocy (idle + p10/p50/p100 na WSZYSTKIE kanaly na
+        // raz, bo wszystkie 5 plytek sa identyczne) na podstawie realnego pomiaru
+        // zasilacza. Bez tego endpointu jedyny sposob zmiany tych wartosci to
+        // factory_reset (kasuje caly config) albo recznie w NVS - obie niewygodne
+        // do rutynowej rekalibracji.
+        server.on("/api/debug/set_power_calibration", HTTP_GET, [](AsyncWebServerRequest *request)
+                  {
+    pushHttpEvent("GET /api/debug/set_power_calibration");
+    float idle = getParamFloat(request, "idle", g_state.idlePowerW);
+    float p10 = getParamFloat(request, "p10", -1);
+    float p50 = getParamFloat(request, "p50", -1);
+    float p100 = getParamFloat(request, "p100", -1);
+
+    g_state.idlePowerW = idle;
+    for (int i = 0; i < CHANNEL_COUNT; i++) {
+      if (p10 >= 0) g_state.p10[i] = p10;
+      if (p50 >= 0) g_state.p50[i] = p50;
+      if (p100 >= 0) g_state.p100[i] = p100;
+    }
+    saveConfigNow();
+
+    JsonDocument doc;
+    doc["ok"] = true;
+    doc["idle"] = g_state.idlePowerW;
+    doc["p10"] = g_state.p10[0];
+    doc["p50"] = g_state.p50[0];
+    doc["p100"] = g_state.p100[0];
     sendJson(request, doc); });
 
         server.on("/api/debug/heap", HTTP_GET, [](AsyncWebServerRequest *request)
