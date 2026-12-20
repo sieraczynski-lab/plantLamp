@@ -414,11 +414,53 @@ void serviceChannelTransitions()
     }
 }
 
+// Wentylator pokrywy: 3-przewodowy, zasilanie kluczowane MOSFET-em z PWM 1kHz.
+// Kluczowanie zasilania tnie tez zasilanie wewnetrznego sterownika komutacji
+// wentylatora - gdy wirnik zwolni/stanie (kurz, wilgoc, opor lozyska), przy
+// pocietym zasilaniu nie potrafi sam ruszyc (objaw: stoi, popchniety palcem
+// kreci dalej). Dlatego:
+//  - kazdy start z 0 to najpierw kCoverFanKickMs pelnej mocy (rozruch),
+//  - co kCoverFanReKickIntervalMs krotki impuls 100% - ruszy wirnik, ktory
+//    w miedzyczasie stanal (nie mamy odczytu obrotow, wiec profilaktycznie),
+//  - ponizej kCoverFanMinLevel wentylator i tak nie ruszy - podnosimy do progu.
+constexpr uint32_t kCoverFanKickMs = 2000;
+constexpr uint32_t kCoverFanReKickIntervalMs = 60000;
+constexpr float kCoverFanMinLevel = 0.30f;
+static float g_coverFanTarget = 0.0f;
+static uint32_t g_coverFanKickUntilMs = 0;
+static uint32_t g_coverFanLastKickMs = 0;
+static int g_coverFanDutyWritten = -1;
+
+static void startCoverFanKick(uint32_t now)
+{
+    g_coverFanLastKickMs = now;
+    g_coverFanKickUntilMs = now + kCoverFanKickMs;
+}
+
+void serviceCoverFan()
+{
+    uint32_t now = millis();
+    float l = g_coverFanTarget;
+    if (l > 0.0f && now - g_coverFanLastKickMs >= kCoverFanReKickIntervalMs)
+        startCoverFanKick(now);
+    bool kicking = l > 0.0f && (int32_t)(g_coverFanKickUntilMs - now) > 0;
+    float out = (l <= 0.0f) ? 0.0f : (kicking ? 1.0f : max(l, kCoverFanMinLevel));
+    int duty = (int)roundf(out * 255.0f);
+    // Zapis tylko przy zmianie - updateCoverFanCycle() wola to co sekunde.
+    if (duty != g_coverFanDutyWritten)
+    {
+        analogWrite(kPinCoverFan, duty);
+        g_coverFanDutyWritten = duty;
+    }
+}
+
 void setCoverFanOutput(float level)
 {
     float l = clamp01(level);
-    uint8_t duty = (uint8_t)roundf(l * 255.0f);
-    analogWrite(kPinCoverFan, duty);
+    if (l > 0.0f && g_coverFanTarget <= 0.0f)
+        startCoverFanKick(millis());
+    g_coverFanTarget = l;
+    serviceCoverFan();
 }
 
 void setTempFanOutput(bool on)
@@ -1003,6 +1045,7 @@ void loop()
     ArduinoOTA.handle();
     MqttHandler::loop();
     serviceChannelTransitions();
+    serviceCoverFan();
 
     uint32_t now = millis();
 
